@@ -2,6 +2,11 @@
 
 All notable changes to this project. Versions follow `MAJOR.MINOR.PATCH`; `bN` marks a beta (test version).
 
+## [0.1.0b2] – 2026-12-08 · Beta
+
+### Changed
+- More compact cards: smaller text (about 12%), tighter padding and gaps (about 25%) and smaller icons, buttons, switches and sliders.
+
 ## [0.1.0b1] – 2026-12-08 · Beta
 
 First test version (phase 1).

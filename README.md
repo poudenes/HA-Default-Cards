@@ -1,6 +1,6 @@
 # Modern Cards for Home Assistant
 
-![Version](https://img.shields.io/badge/version-0.1.0b1-orange) ![Status](https://img.shields.io/badge/status-beta%20%2F%20test-red) ![HACS](https://img.shields.io/badge/HACS-custom-41BDF5)
+![Version](https://img.shields.io/badge/version-0.1.0b2-orange) ![Status](https://img.shields.io/badge/status-beta%20%2F%20test-red) ![HACS](https://img.shields.io/badge/HACS-custom-41BDF5)
 
 > [!WARNING]
 > **This is a test version (beta).** The cards work in the demo, but they are not yet tested broadly in real Home Assistant installations. Options, card names and the layout can still change between versions without a migration. Don't use it yet on a dashboard you rely on every day. Please report problems via [Issues](https://github.com/poudenes/HA-Default-Cards/issues).
