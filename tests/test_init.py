@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
@@ -26,20 +27,22 @@ async def test_user_flow_creates_single_entry(hass: HomeAssistant) -> None:
 
 
 async def test_setup_registers_and_unload_removes_card(hass: HomeAssistant) -> None:
+    # The real frontend needs the hass_frontend package, which the test harness lacks: mock it.
     assert await async_setup_component(hass, "http", {})
-    assert await async_setup_component(hass, "frontend", {})
+    hass.config.components.add("frontend")
     entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN)
     entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    with (
+        patch("homeassistant.components.frontend.add_extra_js_url") as add_js,
+        patch("homeassistant.components.frontend.remove_extra_js_url") as remove_js,
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        url = f"{FRONTEND_URL}?v={VERSION}"
+        add_js.assert_called_once_with(hass, url)
 
-    from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL  # noqa: PLC0415
-
-    url = f"{FRONTEND_URL}?v={VERSION}"
-    assert url in hass.data[DATA_EXTRA_MODULE_URL].urls
-
-    assert await hass.config_entries.async_unload(entry.entry_id)
-    assert url not in hass.data[DATA_EXTRA_MODULE_URL].urls
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        remove_js.assert_called_once_with(hass, url)
 
 
 def test_card_bundle_exists_and_versions_match() -> None:
