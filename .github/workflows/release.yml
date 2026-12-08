@@ -1,0 +1,22 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Attach a zip of the integration to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd custom_components/modern_cards
+          zip -r ../../modern_cards.zip .
+          cd ../..
+          gh release upload "${{ github.event.release.tag_name }}" modern_cards.zip --clobber

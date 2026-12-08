@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modern Cards demo</title>
+<style>
+  :root { --primary-color: #03a9f4; --primary-text-color: #F8F9FA; --secondary-text-color: #ADB5BD; --card-background-color: #1c1f23; color-scheme: dark; }
+  body { margin: 0; padding: 24px 16px; background: #111315; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--primary-text-color); }
+  body.light { --primary-text-color: #1f2328; --secondary-text-color: #5c6670; --card-background-color: #fff; background: #f1f3f5; color-scheme: light; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; max-width: 1240px; margin: 0 auto; }
+  .row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; max-width: 1240px; margin: 0 auto 16px; }
+  .wide { grid-column: 1 / -1; }
+  .bar { max-width: 1240px; margin: 0 auto 16px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .bar button, .bar input { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid #444; background: transparent; color: inherit; cursor: pointer; }
+  #log { font: 12px ui-monospace, monospace; color: var(--secondary-text-color); }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button onclick="document.body.classList.toggle('light')">Light / dark</button>
+  <label>Accent <input type="text" id="accent" placeholder="e.g. #4ECDC4 or teal" style="width:150px"></label>
+  <span id="log"></span>
+</div>
+<div class="row">
+  <modern-heading-card class="wide" data-config='{"heading":"Living room","icon":"mdi:sofa","badges":["sensor.living_temperature","light.ceiling"]}'></modern-heading-card>
+  <modern-tile-card data-config='{"entity":"light.ceiling"}'></modern-tile-card>
+  <modern-tile-card data-config='{"entity":"cover.blinds","show_controls":true}'></modern-tile-card>
+  <modern-tile-card data-config='{"entity":"switch.coffee"}'></modern-tile-card>
+  <modern-tile-card data-config='{"entity":"climate.living","show_controls":true}'></modern-tile-card>
+  <modern-button-card data-config='{"entity":"light.ceiling"}'></modern-button-card>
+  <modern-button-card data-config='{"entity":"scene.movie","name":"Movie"}'></modern-button-card>
+  <modern-entity-card data-config='{"entity":"sensor.power"}'></modern-entity-card>
+</div>
+<div class="grid">
+  <modern-light-card data-config='{"entity":"light.ceiling"}'></modern-light-card>
+  <modern-thermostat-card data-config='{"entity":"climate.living"}'></modern-thermostat-card>
+  <modern-media-control-card data-config='{"entity":"media_player.living"}'></modern-media-control-card>
+  <modern-weather-forecast-card data-config='{"entity":"weather.home"}'></modern-weather-forecast-card>
+  <modern-sensor-card data-config='{"entity":"sensor.living_temperature"}'></modern-sensor-card>
+  <modern-gauge-card data-config='{"entity":"sensor.power","max":5000,"severity":{"green":0,"yellow":2500,"red":4000}}'></modern-gauge-card>
+  <modern-entities-card data-config='{"title":"Downstairs","icon":"mdi:home","show_header_toggle":true,"secondary":"last-changed","entities":["light.ceiling","switch.coffee",{"type":"section","label":"Climate"},"sensor.living_temperature","sensor.living_humidity","scene.movie","lock.front"]}'></modern-entities-card>
+  <modern-glance-card data-config='{"title":"At a glance","entities":["sensor.living_temperature","sensor.living_humidity","lock.front","light.ceiling","binary_sensor.door"]}'></modern-glance-card>
+  <modern-thermostat-card data-config='{"entity":"climate.range","accent_color":"#FF8A3D"}'></modern-thermostat-card>
+</div>
+
+<script type="module">
+  import * as mdi from "https://cdn.jsdelivr.net/npm/@mdi/js@7.4.47/mdi.js";
+  const path = (name) => mdi["mdi" + String(name || "").replace(/^mdi:/, "").split("-").map((p) => p[0]?.toUpperCase() + p.slice(1)).join("")] || mdi.mdiHelpCircleOutline;
+  const svg = (name) => `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="currentColor"><path d="${path(name)}"/></svg>`;
+  const box = (el) => Object.assign(el.style, { display: "inline-flex", width: "var(--mdc-icon-size, 24px)", height: "var(--mdc-icon-size, 24px)" });
+
+  // Stand-ins for HA's own elements (demo only).
+  customElements.define("ha-icon", class extends HTMLElement {
+    static observedAttributes = ["icon"];
+    connectedCallback() { box(this); this.innerHTML = svg(this.getAttribute("icon")); }
+    attributeChangedCallback() { if (this.isConnected) this.connectedCallback(); }
+  });
+  const DOMAIN_ICONS = { light: "lightbulb", switch: "toggle-switch-variant", cover: "blinds", climate: "thermostat", sensor: "eye",
+    media_player: "speaker", weather: "weather-partly-cloudy", lock: "lock", scene: "palette", binary_sensor: "door" };
+  const DC_ICONS = { temperature: "thermometer", humidity: "water-percent", power: "flash" };
+  customElements.define("ha-state-icon", class extends HTMLElement {
+    set stateObj(s) { this._s = s; this._r(); }
+    connectedCallback() { box(this); this._r(); }
+    _r() {
+      const s = this._s; if (!s) return;
+      const d = s.entity_id.split(".")[0];
+      let ic = this.getAttribute("icon") || s.attributes.icon;
+      if (!ic) ic = "mdi:" + (DC_ICONS[s.attributes.device_class] || (d === "lock" && s.state === "unlocked" ? "lock-open-variant" : d === "light" && s.state === "off" ? "lightbulb-outline" : DOMAIN_ICONS[d] || "eye"));
+      this.innerHTML = svg(ic);
+    }
+  });
+  customElements.define("ha-card", class extends HTMLElement {
+    connectedCallback() {
+      Object.assign(this.style, { display: "block", background: "var(--card-background-color)", borderRadius: "16px",
+        border: "1px solid color-mix(in srgb, var(--primary-text-color) 8%, transparent)" });
+    }
+  });
+
+  const now = () => new Date().toISOString();
+  const ago = (m) => new Date(Date.now() - m * 60000).toISOString();
+  const S = (id, state, attributes = {}, m = 5) => [id, { entity_id: id, state, attributes, last_changed: ago(m), last_updated: ago(m) }];
+  const states = Object.fromEntries([
+    S("light.ceiling", "on", { friendly_name: "Ceiling light", brightness: 178, color_mode: "color_temp", color_temp_kelvin: 3200,
+      min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500, supported_color_modes: ["color_temp", "hs"], rgb_color: [255, 190, 120] }, 12),
+    S("switch.coffee", "off", { friendly_name: "Coffee machine" }, 90),
+    S("cover.blinds", "open", { friendly_name: "Blinds", current_position: 60 }),
+    S("climate.living", "heat", { friendly_name: "Living room", temperature: 21, current_temperature: 19.6, min_temp: 7, max_temp: 30,
+      target_temp_step: 0.5, hvac_action: "heating", hvac_modes: ["off", "heat", "auto"] }),
+    S("climate.range", "heat_cool", { friendly_name: "Office", target_temp_low: 19, target_temp_high: 24, current_temperature: 22.4,
+      min_temp: 10, max_temp: 30, hvac_action: "idle", hvac_modes: ["off", "heat_cool", "cool", "heat"] }),
+    S("sensor.living_temperature", "20.4", { friendly_name: "Temperature", unit_of_measurement: "°C", device_class: "temperature" }, 3),
+    S("sensor.living_humidity", "54", { friendly_name: "Humidity", unit_of_measurement: "%", device_class: "humidity" }, 20),
+    S("sensor.power", "1840", { friendly_name: "Power usage", unit_of_measurement: "W", device_class: "power" }, 1),
+    S("lock.front", "locked", { friendly_name: "Front door" }, 300),
+    S("binary_sensor.door", "off", { friendly_name: "Back door", device_class: "door" }, 45),
+    S("scene.movie", "2026-12-08T19:00:00", { friendly_name: "Movie night", icon: "mdi:movie-open" }),
+    S("media_player.living", "playing", { friendly_name: "Living room speaker", media_title: "Midnight City", media_artist: "M83",
+      media_album_name: "Hurry Up, We're Dreaming", media_duration: 243, media_position: 61, media_position_updated_at: now(),
+      volume_level: 0.42, is_volume_muted: false, source: "Spotify", supported_features: 152511 }),
+    S("weather.home", "partlycloudy", { friendly_name: "Home", temperature: 7.4, temperature_unit: "°C", humidity: 81, wind_speed: 18,
+      wind_speed_unit: "km/h", pressure: 1012, pressure_unit: "hPa" }),
+  ]);
+
+  const nice = { on: "On", off: "Off", open: "Open", closed: "Closed", heat: "Heat", heat_cool: "Heat/Cool", playing: "Playing",
+    paused: "Paused", locked: "Locked", unlocked: "Unlocked", partlycloudy: "Partly cloudy", heating: "Heating", idle: "Idle" };
+  const forecast = Array.from({ length: 7 }, (_, i) => ({ datetime: new Date(Date.now() + i * 86400000).toISOString(),
+    condition: ["partlycloudy", "rainy", "cloudy", "sunny", "pouring", "sunny", "snowy"][i], temperature: [9, 7, 8, 11, 6, 10, 3][i], templow: [3, 2, 4, 5, 1, 4, -2][i] }));
+  let hass;
+  const log = (t) => (document.getElementById("log").textContent = t);
+  const set = (id, patch, attrs = {}) => {
+    const o = states[id];
+    states[id] = { ...o, ...patch, attributes: { ...o.attributes, ...attrs }, last_updated: now(), last_changed: patch.state && patch.state !== o.state ? now() : o.last_changed };
+    push();
+  };
+  const callService = (d, s, data = {}) => {
+    log(`${d}.${s} ${JSON.stringify(data)}`);
+    const ids = [].concat(data.entity_id || []);
+    setTimeout(() => ids.forEach((id) => {
+      const st = states[id]; if (!st) return;
+      if (s === "toggle") set(id, { state: st.state === "on" ? "off" : st.state === "off" ? "on" : st.state === "open" ? "closed" : "open" });
+      else if (s === "turn_on") set(id, { state: id.startsWith("media") ? "idle" : "on" }, data.brightness_pct ? { brightness: Math.round(data.brightness_pct * 2.55) } :
+        data.color_temp_kelvin ? { color_temp_kelvin: data.color_temp_kelvin, color_mode: "color_temp" } : data.rgb_color ? { rgb_color: data.rgb_color, color_mode: "hs" } : {});
+      else if (s === "turn_off") set(id, { state: "off" });
+      else if (s === "lock") set(id, { state: "locked" });
+      else if (s === "unlock") set(id, { state: "unlocked" });
+      else if (s === "set_temperature") set(id, {}, data);
+      else if (s === "set_hvac_mode") set(id, { state: data.hvac_mode });
+      else if (s === "media_play_pause") set(id, { state: st.state === "playing" ? "paused" : "playing" }, { media_position: Math.round(st.attributes.media_position + (st.state === "playing" ? (Date.now() - Date.parse(st.attributes.media_position_updated_at)) / 1000 : 0)), media_position_updated_at: now() });
+      else if (s === "volume_set") set(id, {}, { volume_level: data.volume_level });
+      else if (s === "volume_mute") set(id, {}, { is_volume_muted: data.is_volume_muted });
+      else if (s === "open_cover") set(id, { state: "open" }, { current_position: 100 });
+      else if (s === "close_cover") set(id, { state: "closed" }, { current_position: 0 });
+    }), 250);
+  };
+  const callWS = async (msg) => {
+    if (msg.type !== "history/history_during_period") return {};
+    const id = msg.entity_ids[0];
+    const base = Number(states[id].state);
+    const start = Date.parse(msg.start_time) / 1000;
+    const pts = Array.from({ length: 48 }, (_, i) => ({ s: String((base - 1.8 + Math.sin(i / 6) * 1.2 + i * 0.04).toFixed(1)), lu: start + i * 1800 }));
+    return { [id]: pts };
+  };
+  const connection = { subscribeMessage: (cb, msg) => { setTimeout(() => cb({ forecast: msg.forecast_type === "hourly" ? [] : forecast }), 100); return Promise.resolve(() => {}); } };
+  const push = () => {
+    hass = { states: { ...states }, language: "en", locale: { language: "en" }, entities: { "sensor.living_temperature": { display_precision: 1 } },
+      config: { unit_system: { temperature: "°C" } }, callService, callWS, connection,
+      formatEntityState: (s, v) => { const x = v ?? s.state; const u = s.attributes.unit_of_measurement; return u ? `${x} ${u}` : nice[x] || x; },
+      formatEntityAttributeValue: (s, a, v) => nice[v ?? s.attributes[a]] || String(v ?? s.attributes[a]) };
+    document.querySelectorAll("[data-config]").forEach((el) => (el.hass = hass));
+  };
+
+  await import("../custom_components/modern_cards/frontend/modern-cards.js");
+  const configure = () => {
+    const accent = document.getElementById("accent").value.trim();
+    document.querySelectorAll("[data-config]").forEach((el) => {
+      const c = JSON.parse(el.dataset.config);
+      el.setConfig(accent && !c.accent_color ? { ...c, accent_color: accent } : c);
+    });
+  };
+  configure();
+  push();
+  document.getElementById("accent").addEventListener("change", () => { configure(); push(); });
+  document.addEventListener("hass-more-info", (e) => log(`more-info → ${e.detail.entityId}`));
+  setInterval(() => set("sensor.power", { state: String(1500 + Math.round(Math.random() * 1200)) }), 4000);
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Modern Cards",
+        "description": "Voegt lichte, moderne versies van de standaard dashboardkaarten toe. Na het instellen vind je ze in de kaartkiezer onder \"Modern …\" of gebruik je `type: custom:modern-tile-card` enzovoort in YAML."
+      }
+    },
+    "abort": {
+      "already_configured": "Modern Cards is al ingesteld.",
+      "single_instance_allowed": "Modern Cards is al ingesteld."
+    }
+  }
+}

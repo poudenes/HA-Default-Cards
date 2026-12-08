@@ -1,0 +1,14 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Modern Cards",
+        "description": "Adds lightweight, modern versions of the default dashboard cards. After setup, find them in the card picker under \"Modern …\" or use `type: custom:modern-tile-card` and friends in YAML."
+      }
+    },
+    "abort": {
+      "already_configured": "Modern Cards is already set up.",
+      "single_instance_allowed": "Modern Cards is already set up."
+    }
+  }
+}
