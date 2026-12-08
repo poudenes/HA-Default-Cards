@@ -11,7 +11,7 @@
  * "teal"); without it the theme's primary colour is used.
  * https://github.com/poudenes/HA-Default-Cards
  */
-const VERSION = "0.1.0";
+const VERSION = "0.1.0b1";
 const DOCS = "https://github.com/poudenes/HA-Default-Cards";
 
 /* ================================================================ helpers */

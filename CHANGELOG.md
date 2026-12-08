@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to this project. Versions follow `MAJOR.MINOR.PATCH`; `bN` marks a beta (test version).
+
+## [0.1.0b1] – 2026-12-08 · Beta
+
+First test version (phase 1).
+
+### Added
+- Integration `modern_cards`: loads the card bundle on every dashboard automatically; one entry, no configuration.
+- Twelve cards: tile, entity, entities, button, glance, heading, light, thermostat, sensor, gauge, media control and weather forecast.
+- `accent_color` on every card (CSS colour or HA colour name); default is the theme's primary colour.
+- Visual editor for every card, with labels in English and Dutch.
+- Demo page with mock data (`demo/index.html`).
+
+### Known limitations
+- Only tested in the demo, not yet broadly in real Home Assistant.
+- Rows or badges with options (objects) in the entities, glance and heading cards can only be edited in YAML.
+- No brand icon yet.
