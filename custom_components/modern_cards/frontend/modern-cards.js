@@ -11,7 +11,7 @@
  * "teal"); without it the theme's primary colour is used.
  * https://github.com/poudenes/HA-Default-Cards
  */
-const VERSION = "0.1.0b2";
+const VERSION = "0.1.0b3";
 const DOCS = "https://github.com/poudenes/HA-Default-Cards";
 
 /* ================================================================ helpers */
@@ -98,7 +98,7 @@ const supports = (st, bit) => {
 const STRINGS = {
   en: {
     missing: "Entity not found", unavailable: "Unavailable", brightness: "Brightness", color_temp: "Colour temperature",
-    colors: "Colour", now: "Now", target: "Target", low: "Low", high: "High", humidity: "Humidity", wind: "Wind",
+    colors: "Colour", kelvin: "Kelvin", now: "Now", target: "Target", low: "Low", high: "High", humidity: "Humidity", wind: "Wind",
     pressure: "Pressure", volume: "Volume", today: "Today", nothing_playing: "Nothing playing", run: "Run", min: "min",
     max: "max", no_history: "No history yet", off: "Off", forecast: "Forecast",
     ed_entity: "Entity", ed_entities: "Entities", ed_name: "Name", ed_title: "Title", ed_icon: "Icon",
@@ -115,7 +115,7 @@ const STRINGS = {
   },
   nl: {
     missing: "Entiteit niet gevonden", unavailable: "Niet beschikbaar", brightness: "Helderheid",
-    color_temp: "Kleurtemperatuur", colors: "Kleur", now: "Nu", target: "Doel", low: "Laag", high: "Hoog",
+    color_temp: "Kleurtemperatuur", colors: "Kleur", kelvin: "Kelvin", now: "Nu", target: "Doel", low: "Laag", high: "Hoog",
     humidity: "Vochtigheid", wind: "Wind", pressure: "Luchtdruk", volume: "Volume", today: "Vandaag",
     nothing_playing: "Er speelt niets", run: "Start", min: "min", max: "max", no_history: "Nog geen geschiedenis",
     off: "Uit", forecast: "Verwachting",
@@ -987,6 +987,12 @@ class ModernLightCard extends ModernBaseCard {
     .sw-c { width: 24px; height: 24px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); transition: transform .12s; }
     .sw-c:hover { transform: scale(1.1); }
     .sw-c.sel { box-shadow: 0 0 0 2px var(--card-background-color, #1c1f23), 0 0 0 4px var(--c); }
+    .ctl .lbl.with-seg { align-items: center; margin-bottom: 8px; }
+    .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--mc-surface); box-shadow: inset 0 0 0 1px var(--mc-line); }
+    .seg button { height: 24px; padding: 0 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 600; color: var(--mc-muted); --mdc-icon-size: 14px; transition: background .15s, color .15s; }
+    .seg button:hover { color: var(--mc-text); }
+    .seg button.sel { color: var(--mc-on-accent); background: var(--mc-accent); box-shadow: 0 2px 8px -3px color-mix(in srgb, var(--mc-accent) 70%, transparent); }
   `;
 
   _accent() {
@@ -1025,16 +1031,29 @@ class ModernLightCard extends ModernBaseCard {
           <div><div class="eyebrow">${esc(this._t("brightness"))}</div><div class="big"><span data-pct>${pct}</span><small>%</small></div></div>
         </div>
         <div class="ctl">${this._sliderHtml("big", pct, 0, 100, 1, `data-ctl="bri" ${unav ? "disabled" : ""}`)}</div>` : ""}
-      ${ct && on ? `
-        <div class="ctl ct"><div class="lbl"><span>${esc(this._t("color_temp"))}</span><span data-k>${k} K</span></div>
-          <input type="range" class="slider" data-ctl="ct" min="${minK}" max="${maxK}" step="50" value="${k}" style="direction:rtl"></div>` : ""}
-      ${color && on ? `
-        <div class="ctl"><div class="lbl"><span>${esc(this._t("colors"))}</span></div><div class="colors">
-          ${LIGHT_COLORS.map((rgb) => {
-            const sel = Array.isArray(a.rgb_color) && a.color_mode !== "color_temp" && a.rgb_color.every((v, i) => Math.abs(v - rgb[i]) < 12);
-            return `<button class="sw-c${sel ? " sel" : ""}" style="--c:rgb(${rgb.join(",")})" data-rgb="${rgb.join(",")}" aria-label="rgb(${rgb.join(",")})"></button>`;
-          }).join("")}
-        </div></div>` : ""}`;
+      ${on && (ct || color) ? this._colorControls(a, ct, color, k, minK, maxK) : ""}`;
+  }
+
+  /* With both colour temperature and colour supported, a Kelvin / Colour switch shows one control at a time.
+     It starts on the light's current colour mode; a manual choice is kept until the card is reloaded. */
+  _colorControls(a, ct, color, k, minK, maxK) {
+    const both = ct && color;
+    const mode = both ? (this._mode || (a.color_mode === "color_temp" ? "ct" : "color")) : (ct ? "ct" : "color");
+    const seg = both ? `
+      <div class="seg" role="tablist">
+        ${[["ct", "mdi:thermometer", this._t("kelvin")], ["color", "mdi:palette", this._t("colors")]].map(([m, icon, label]) =>
+          `<button role="tab" aria-selected="${m === mode}" class="${m === mode ? "sel" : ""}" data-mode="${m}"><ha-icon icon="${icon}"></ha-icon>${esc(label)}</button>`).join("")}
+      </div>` : "";
+    if (mode === "ct") return `
+      <div class="ctl ct"><div class="lbl${both ? " with-seg" : ""}">${seg || `<span>${esc(this._t("color_temp"))}</span>`}<span data-k>${k} K</span></div>
+        <input type="range" class="slider" data-ctl="ct" min="${minK}" max="${maxK}" step="50" value="${k}" style="direction:rtl"></div>`;
+    return `
+      <div class="ctl"><div class="lbl${both ? " with-seg" : ""}">${seg || `<span>${esc(this._t("colors"))}</span>`}</div><div class="colors">
+        ${LIGHT_COLORS.map((rgb) => {
+          const sel = Array.isArray(a.rgb_color) && a.color_mode !== "color_temp" && a.rgb_color.every((v, i) => Math.abs(v - rgb[i]) < 12);
+          return `<button class="sw-c${sel ? " sel" : ""}" style="--c:rgb(${rgb.join(",")})" data-rgb="${rgb.join(",")}" aria-label="rgb(${rgb.join(",")})"></button>`;
+        }).join("")}
+      </div></div>`;
   }
 
   _bind() {
@@ -1052,6 +1071,11 @@ class ModernLightCard extends ModernBaseCard {
       this._bindSlider(ct, (v) => { if (label) label.textContent = `${v} K`; },
         (v) => this._hass.callService("light", "turn_on", { entity_id: id, color_temp_kelvin: v }));
     }
+    root.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
+      if (this._mode === b.dataset.mode) return;
+      this._mode = b.dataset.mode;
+      this._update(true);
+    }));
     root.querySelectorAll("[data-rgb]").forEach((b) => b.addEventListener("click", () =>
       this._hass.callService("light", "turn_on", { entity_id: id, rgb_color: b.dataset.rgb.split(",").map(Number) })));
   }

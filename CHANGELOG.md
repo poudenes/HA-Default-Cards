@@ -2,6 +2,11 @@
 
 All notable changes to this project. Versions follow `MAJOR.MINOR.PATCH`; `bN` marks a beta (test version).
 
+## [0.1.0b3] – 2026-12-09 · Beta
+
+### Added
+- Light card: a Kelvin / Colour switch for lights that support both colour temperature and colour. It shows one control at a time and opens on the light's current mode.
+
 ## [0.1.0b2] – 2026-12-08 · Beta
 
 ### Changed
