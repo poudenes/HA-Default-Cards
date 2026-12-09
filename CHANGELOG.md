@@ -2,6 +2,12 @@
 
 All notable changes to this project. Versions follow `MAJOR.MINOR.PATCH`; `bN` marks a beta (test version).
 
+## [0.1.0b5] – 2026-12-09 · Beta
+
+### Changed
+- Light card: the light follows the Kelvin slider, the rainbow line and the colour wheel live while you drag (at most four updates per second, then the final value on release).
+- Light card: drag the rainbow line sideways to change the hue directly; a tap still opens or closes the colour wheel.
+
 ## [0.1.0b4] – 2026-12-09 · Beta
 
 ### Changed

@@ -11,7 +11,7 @@
  * "teal"); without it the theme's primary colour is used.
  * https://github.com/poudenes/HA-Default-Cards
  */
-const VERSION = "0.1.0b4";
+const VERSION = "0.1.0b5";
 const DOCS = "https://github.com/poudenes/HA-Default-Cards";
 
 /* ================================================================ helpers */
@@ -974,6 +974,8 @@ const rgbToHs = ([r, g, b]) => {
   h = (h * 60 + 360) % 360;
   return [Math.round(h), Math.round((d / max) * 100)];
 };
+/* While dragging a colour control the light follows live, with at most one call per LIVE_MS. */
+const LIVE_MS = 250;
 const RAINBOW = "linear-gradient(90deg, #f00, #ff0 16.7%, #0f0 33.3%, #0ff 50%, #00f 66.7%, #f0f 83.3%, #f00)";
 
 class ModernLightCard extends ModernBaseCard {
@@ -996,7 +998,7 @@ class ModernLightCard extends ModernBaseCard {
     .ctl .lbl { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--mc-muted); margin-bottom: 4px; }
     .ct .slider { --fill: transparent; --h: 14px; background: linear-gradient(90deg, #a6d1ff, #fff6e6 50%, #ffb35c); }
     .cur { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--card-background-color, #1c1f23), 0 0 0 3px var(--mc-line); }
-    .rainbow { position: relative; display: block; width: 100%; height: 14px; border-radius: 999px; background: ${RAINBOW};
+    .rainbow { position: relative; display: block; width: 100%; height: 14px; border-radius: 999px; background: ${RAINBOW}; touch-action: pan-y;
       box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
     .rainbow .knob { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;
       background: var(--c); box-shadow: 0 0 0 2px #fff, 0 1px 5px rgba(0,0,0,.4); }
@@ -1075,15 +1077,16 @@ class ModernLightCard extends ModernBaseCard {
   _colorHtml(a, seg, both) {
     const [h, sat] = Array.isArray(a.hs_color) ? a.hs_color.map(Math.round) : Array.isArray(a.rgb_color) ? rgbToHs(a.rgb_color) : [0, 0];
     const isColor = a.color_mode !== "color_temp";
+    this._hs = [h, isColor && sat >= 20 ? sat : 100];
     const c = `rgb(${hsToRgb(h, sat).join(",")})`;
     const open = !!this._wheelOpen;
     const opening = this._wheelOpening;
     this._wheelOpening = false;
     const rad = (h * Math.PI) / 180, r = sat / 2;
     return `
-      <div class="ctl"><div class="lbl${both ? " with-seg" : ""}">${seg || `<span>${esc(this._t("colors"))}</span>`}${isColor ? `<span class="cur" data-cur style="--c:${c}"></span>` : ""}</div>
+      <div class="ctl"><div class="lbl${both ? " with-seg" : ""}">${seg || `<span>${esc(this._t("colors"))}</span>`}<span class="cur" data-cur style="--c:${c}${isColor ? "" : ";display:none"}"></span></div>
         <button class="rainbow" data-wheel-toggle aria-expanded="${open}" aria-label="${esc(this._t("colors"))}">
-          ${isColor ? `<span class="knob" data-hue-knob style="left:${(h / 360) * 100}%;--c:hsl(${h},100%,50%)"></span>` : ""}
+          <span class="knob" data-hue-knob style="left:${(h / 360) * 100}%;--c:hsl(${h},100%,50%)${isColor ? "" : ";display:none"}"></span>
         </button>
         ${open ? `
           <div class="wheel-wrap${opening ? " opening" : ""}">
@@ -1106,43 +1109,95 @@ class ModernLightCard extends ModernBaseCard {
     const ct = root.querySelector('[data-ctl="ct"]');
     if (ct) {
       const label = root.querySelector("[data-k]");
-      this._bindSlider(ct, (v) => { if (label) label.textContent = `${v} K`; },
-        (v) => this._hass.callService("light", "turn_on", { entity_id: id, color_temp_kelvin: v }));
+      this._bindSlider(ct, (v) => { if (label) label.textContent = `${v} K`; this._sendLive({ color_temp_kelvin: v }); },
+        (v) => this._sendFinal({ color_temp_kelvin: v }));
     }
     root.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
       if (this._mode === b.dataset.mode) return;
       this._mode = b.dataset.mode;
-      this._update(true);
+      this._uiRedraw();
     }));
-    root.querySelector("[data-wheel-toggle]")?.addEventListener("click", () => { this._wheelOpen = !this._wheelOpen; this._wheelOpening = this._wheelOpen; this._update(true); });
+    const bar = root.querySelector("[data-wheel-toggle]");
+    if (!bar) return;
     const wheel = root.querySelector("[data-wheel]");
+    const wheelKnob = wheel?.querySelector("[data-wheel-knob]");
+    const hueKnob = root.querySelector("[data-hue-knob]"), cur = root.querySelector("[data-cur]");
+    const show = (h, sat) => {
+      const c = `rgb(${hsToRgb(h, sat).join(",")})`, rad = (h * Math.PI) / 180;
+      if (wheelKnob) wheelKnob.style.cssText = `left:${50 + (sat / 2) * Math.cos(rad)}%;top:${50 + (sat / 2) * Math.sin(rad)}%;--c:${c}`;
+      hueKnob.style.cssText = `left:${(h / 360) * 100}%;--c:hsl(${h},100%,50%)`;
+      cur.style.cssText = `--c:${c}`;
+      this._hs = [h, sat];
+      this._sendLive({ hs_color: [h, sat] });
+    };
+    const finish = () => { this._sendFinal({ hs_color: this._hs }); this._endInteract(); };
+    const capture = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone */ } };
+
+    // Rainbow line: drag sideways to change the hue live; a tap (no drag) opens or closes the wheel.
+    let drag = null, dragged = false;
+    const hueAt = (e) => { const b = bar.getBoundingClientRect(); return Math.round(clamp((e.clientX - b.left) / b.width, 0, 1) * 359); };
+    bar.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, id: e.pointerId }; dragged = false; });
+    bar.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!dragged) {
+        if (Math.abs(e.clientX - drag.x) < 5) return;
+        dragged = true;
+        this._beginInteract();
+        capture(bar, e);
+      }
+      show(hueAt(e), this._hs[1]);
+    });
+    const barUp = () => { if (drag && dragged) finish(); drag = null; };
+    bar.addEventListener("pointerup", barUp);
+    bar.addEventListener("pointercancel", barUp);
+    bar.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (dragged) { dragged = false; return; }
+      this._wheelOpen = !this._wheelOpen;
+      this._wheelOpening = this._wheelOpen;
+      this._uiRedraw();
+    });
+
+    // Wheel: hue around the circle, saturation from the centre outwards; live while dragging.
     if (wheel) {
-      const knob = wheel.querySelector("[data-wheel-knob]");
-      const hueKnob = root.querySelector("[data-hue-knob]"), cur = root.querySelector("[data-cur]");
-      let picked = null;
+      let active = false;
       const pick = (e) => {
         const b = wheel.getBoundingClientRect(), R = b.width / 2;
         const dx = e.clientX - b.left - R, dy = e.clientY - b.top - R;
-        const h = Math.round((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360);
-        const sat = Math.round(Math.min(1, Math.hypot(dx, dy) / R) * 100);
-        const c = `rgb(${hsToRgb(h, sat).join(",")})`, rad = (h * Math.PI) / 180;
-        knob.style.cssText = `left:${50 + (sat / 2) * Math.cos(rad)}%;top:${50 + (sat / 2) * Math.sin(rad)}%;--c:${c}`;
-        if (hueKnob) { hueKnob.style.left = `${(h / 360) * 100}%`; hueKnob.style.setProperty("--c", `hsl(${h},100%,50%)`); }
-        cur?.style.setProperty("--c", c);
-        picked = [h, sat];
+        show(Math.round((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360), Math.round(Math.min(1, Math.hypot(dx, dy) / R) * 100));
       };
-      wheel.addEventListener("pointerdown", (e) => { this._beginInteract(); wheel.setPointerCapture(e.pointerId); pick(e); });
-      wheel.addEventListener("pointermove", (e) => { if (wheel.hasPointerCapture(e.pointerId)) pick(e); });
-      const done = () => {
-        if (!picked) return;
-        this._hass.callService("light", "turn_on", { entity_id: id, hs_color: picked });
-        picked = null;
-        this._endInteract();
-      };
-      wheel.addEventListener("pointerup", done);
-      wheel.addEventListener("pointercancel", done);
+      wheel.addEventListener("pointerdown", (e) => { active = true; this._beginInteract(); capture(wheel, e); pick(e); });
+      wheel.addEventListener("pointermove", (e) => { if (active) pick(e); });
+      const up = () => { if (!active) return; active = false; finish(); };
+      wheel.addEventListener("pointerup", up);
+      wheel.addEventListener("pointercancel", up);
       wheel.addEventListener("click", (e) => e.stopPropagation());
     }
+  }
+
+  /* A local view change (tab, wheel open/closed) redraws now, even inside the short hold after a drag. */
+  _uiRedraw() { this._holdUntil = 0; this._update(true); }
+
+  /* Throttled light.turn_on while dragging: the first change goes out at once, then at most one per LIVE_MS,
+     always ending with the latest value. _sendFinal sends the value on release and drops anything still queued. */
+  _sendLive(data) {
+    this._livePending = data;
+    if (this._liveT) return;
+    const flush = () => {
+      const d = this._livePending;
+      this._livePending = null;
+      if (!d) { this._liveT = null; return; }
+      this._hass.callService("light", "turn_on", { entity_id: this._config.entity, ...d });
+      this._liveT = setTimeout(flush, LIVE_MS);
+    };
+    flush();
+  }
+
+  _sendFinal(data) {
+    clearTimeout(this._liveT);
+    this._liveT = null;
+    this._livePending = null;
+    this._hass.callService("light", "turn_on", { entity_id: this._config.entity, ...data });
   }
 
   getCardSize() { return 4; }
