@@ -1,6 +1,6 @@
 # Modern Cards for Home Assistant
 
-![Version](https://img.shields.io/badge/version-0.1.0b3-orange) ![Status](https://img.shields.io/badge/status-beta%20%2F%20test-red) ![HACS](https://img.shields.io/badge/HACS-custom-41BDF5)
+![Version](https://img.shields.io/badge/version-0.1.0b4-orange) ![Status](https://img.shields.io/badge/status-beta%20%2F%20test-red) ![HACS](https://img.shields.io/badge/HACS-custom-41BDF5)
 
 > [!WARNING]
 > **This is a test version (beta).** The cards work in the demo, but they are not yet tested broadly in real Home Assistant installations. Options, card names and the layout can still change between versions without a migration. Don't use it yet on a dashboard you rely on every day. Please report problems via [Issues](https://github.com/poudenes/HA-Default-Cards/issues).
@@ -103,7 +103,7 @@ forecast_slots: 5
 - **Button**: `entity` (optional), `name`, `icon`, `show_name`, `show_icon`, `show_state`
 - **Glance**: `title`, `entities`, `columns`, `show_name`, `show_icon`, `show_state`
 - **Heading**: `heading`, `heading_style` (`title` / `subtitle`), `icon`, `badges` (entities), `tap_action`
-- **Light**: `entity`, `name`, `icon`, `use_light_color`. A light that supports both colour temperature and colour gets a Kelvin / Colour switch; it opens on the light's current mode.
+- **Light**: `entity`, `name`, `icon`, `use_light_color`. A light that supports both colour temperature and colour gets a Kelvin / Colour switch; it opens on the light's current mode. Colour is a rainbow line showing the current hue; tap it to open a round colour wheel (hue around the circle, saturation from the centre outwards).
 - **Thermostat**: `entity` (climate or water_heater), `name`, `show_modes`
 - **Sensor**: `entity`, `name`, `icon`, `hours_to_show`, `graph`, `unit`
 - **Gauge**: `entity`, `name`, `min`, `max`, `unit`, `attribute`, `needle`, `severity`

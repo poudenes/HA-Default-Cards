@@ -11,7 +11,7 @@
  * "teal"); without it the theme's primary colour is used.
  * https://github.com/poudenes/HA-Default-Cards
  */
-const VERSION = "0.1.0b3";
+const VERSION = "0.1.0b4";
 const DOCS = "https://github.com/poudenes/HA-Default-Cards";
 
 /* ================================================================ helpers */
@@ -962,7 +962,19 @@ class ModernHeadingCard extends ModernBaseCard {
 
 /* =============================================================== LIGHT CARD */
 
-const LIGHT_COLORS = [[255, 147, 41], [255, 214, 170], [255, 255, 255], [255, 82, 82], [76, 175, 80], [33, 150, 243], [156, 39, 176], [255, 193, 7]];
+/* Hue 0–360, saturation 0–100 → rgb, at full value (as Home Assistant's hs colour mode). */
+const hsToRgb = (h, sat) => {
+  const s = sat / 100, f = (n) => { const k = (n + h / 60) % 6; return Math.round(255 * (1 - s * Math.max(0, Math.min(k, 4 - k, 1)))); };
+  return [f(5), f(3), f(1)];
+};
+const rgbToHs = ([r, g, b]) => {
+  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  if (!max || !d) return [0, 0];
+  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  return [Math.round(h), Math.round((d / max) * 100)];
+};
+const RAINBOW = "linear-gradient(90deg, #f00, #ff0 16.7%, #0f0 33.3%, #0ff 50%, #00f 66.7%, #f0f 83.3%, #f00)";
 
 class ModernLightCard extends ModernBaseCard {
   static get defaults() { return { use_light_color: false }; }
@@ -983,10 +995,18 @@ class ModernLightCard extends ModernBaseCard {
     .ctl { margin-top: 10px; }
     .ctl .lbl { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--mc-muted); margin-bottom: 4px; }
     .ct .slider { --fill: transparent; --h: 14px; background: linear-gradient(90deg, #a6d1ff, #fff6e6 50%, #ffb35c); }
-    .colors { display: flex; gap: 6px; flex-wrap: wrap; }
-    .sw-c { width: 24px; height: 24px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); transition: transform .12s; }
-    .sw-c:hover { transform: scale(1.1); }
-    .sw-c.sel { box-shadow: 0 0 0 2px var(--card-background-color, #1c1f23), 0 0 0 4px var(--c); }
+    .cur { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--card-background-color, #1c1f23), 0 0 0 3px var(--mc-line); }
+    .rainbow { position: relative; display: block; width: 100%; height: 14px; border-radius: 999px; background: ${RAINBOW};
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+    .rainbow .knob { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;
+      background: var(--c); box-shadow: 0 0 0 2px #fff, 0 1px 5px rgba(0,0,0,.4); }
+    .wheel-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px; }
+    .wheel-wrap.opening { animation: rise .25s ease-out both; }
+    .wheel { position: relative; width: min(100%, 200px); aspect-ratio: 1; border-radius: 50%; touch-action: none; cursor: crosshair;
+      background: radial-gradient(circle closest-side, #fff, rgba(255,255,255,0)), conic-gradient(from 90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+      box-shadow: 0 8px 24px -10px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.12); }
+    .wheel .knob { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; pointer-events: none;
+      background: var(--c); box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.45); }
     .ctl .lbl.with-seg { align-items: center; margin-bottom: 8px; }
     .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--mc-surface); box-shadow: inset 0 0 0 1px var(--mc-line); }
     .seg button { height: 24px; padding: 0 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px;
@@ -1048,12 +1068,30 @@ class ModernLightCard extends ModernBaseCard {
       <div class="ctl ct"><div class="lbl${both ? " with-seg" : ""}">${seg || `<span>${esc(this._t("color_temp"))}</span>`}<span data-k>${k} K</span></div>
         <input type="range" class="slider" data-ctl="ct" min="${minK}" max="${maxK}" step="50" value="${k}" style="direction:rtl"></div>`;
     return `
-      <div class="ctl"><div class="lbl${both ? " with-seg" : ""}">${seg || `<span>${esc(this._t("colors"))}</span>`}</div><div class="colors">
-        ${LIGHT_COLORS.map((rgb) => {
-          const sel = Array.isArray(a.rgb_color) && a.color_mode !== "color_temp" && a.rgb_color.every((v, i) => Math.abs(v - rgb[i]) < 12);
-          return `<button class="sw-c${sel ? " sel" : ""}" style="--c:rgb(${rgb.join(",")})" data-rgb="${rgb.join(",")}" aria-label="rgb(${rgb.join(",")})"></button>`;
-        }).join("")}
-      </div></div>`;
+      ${this._colorHtml(a, seg, both)}`;
+  }
+
+  /* A rainbow line shows the current hue; tapping it opens a round colour wheel (hue around, saturation outwards). */
+  _colorHtml(a, seg, both) {
+    const [h, sat] = Array.isArray(a.hs_color) ? a.hs_color.map(Math.round) : Array.isArray(a.rgb_color) ? rgbToHs(a.rgb_color) : [0, 0];
+    const isColor = a.color_mode !== "color_temp";
+    const c = `rgb(${hsToRgb(h, sat).join(",")})`;
+    const open = !!this._wheelOpen;
+    const opening = this._wheelOpening;
+    this._wheelOpening = false;
+    const rad = (h * Math.PI) / 180, r = sat / 2;
+    return `
+      <div class="ctl"><div class="lbl${both ? " with-seg" : ""}">${seg || `<span>${esc(this._t("colors"))}</span>`}${isColor ? `<span class="cur" data-cur style="--c:${c}"></span>` : ""}</div>
+        <button class="rainbow" data-wheel-toggle aria-expanded="${open}" aria-label="${esc(this._t("colors"))}">
+          ${isColor ? `<span class="knob" data-hue-knob style="left:${(h / 360) * 100}%;--c:hsl(${h},100%,50%)"></span>` : ""}
+        </button>
+        ${open ? `
+          <div class="wheel-wrap${opening ? " opening" : ""}">
+            <div class="wheel" data-wheel role="slider" aria-label="${esc(this._t("colors"))}" aria-valuetext="hue ${h}, saturation ${sat}%">
+              <span class="knob" data-wheel-knob style="left:${50 + r * Math.cos(rad)}%;top:${50 + r * Math.sin(rad)}%;--c:${c}${isColor ? "" : ";display:none"}"></span>
+            </div>
+          </div>` : ""}
+      </div>`;
   }
 
   _bind() {
@@ -1076,8 +1114,35 @@ class ModernLightCard extends ModernBaseCard {
       this._mode = b.dataset.mode;
       this._update(true);
     }));
-    root.querySelectorAll("[data-rgb]").forEach((b) => b.addEventListener("click", () =>
-      this._hass.callService("light", "turn_on", { entity_id: id, rgb_color: b.dataset.rgb.split(",").map(Number) })));
+    root.querySelector("[data-wheel-toggle]")?.addEventListener("click", () => { this._wheelOpen = !this._wheelOpen; this._wheelOpening = this._wheelOpen; this._update(true); });
+    const wheel = root.querySelector("[data-wheel]");
+    if (wheel) {
+      const knob = wheel.querySelector("[data-wheel-knob]");
+      const hueKnob = root.querySelector("[data-hue-knob]"), cur = root.querySelector("[data-cur]");
+      let picked = null;
+      const pick = (e) => {
+        const b = wheel.getBoundingClientRect(), R = b.width / 2;
+        const dx = e.clientX - b.left - R, dy = e.clientY - b.top - R;
+        const h = Math.round((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360);
+        const sat = Math.round(Math.min(1, Math.hypot(dx, dy) / R) * 100);
+        const c = `rgb(${hsToRgb(h, sat).join(",")})`, rad = (h * Math.PI) / 180;
+        knob.style.cssText = `left:${50 + (sat / 2) * Math.cos(rad)}%;top:${50 + (sat / 2) * Math.sin(rad)}%;--c:${c}`;
+        if (hueKnob) { hueKnob.style.left = `${(h / 360) * 100}%`; hueKnob.style.setProperty("--c", `hsl(${h},100%,50%)`); }
+        cur?.style.setProperty("--c", c);
+        picked = [h, sat];
+      };
+      wheel.addEventListener("pointerdown", (e) => { this._beginInteract(); wheel.setPointerCapture(e.pointerId); pick(e); });
+      wheel.addEventListener("pointermove", (e) => { if (wheel.hasPointerCapture(e.pointerId)) pick(e); });
+      const done = () => {
+        if (!picked) return;
+        this._hass.callService("light", "turn_on", { entity_id: id, hs_color: picked });
+        picked = null;
+        this._endInteract();
+      };
+      wheel.addEventListener("pointerup", done);
+      wheel.addEventListener("pointercancel", done);
+      wheel.addEventListener("click", (e) => e.stopPropagation());
+    }
   }
 
   getCardSize() { return 4; }

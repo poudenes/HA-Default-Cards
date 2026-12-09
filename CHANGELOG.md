@@ -2,6 +2,11 @@
 
 All notable changes to this project. Versions follow `MAJOR.MINOR.PATCH`; `bN` marks a beta (test version).
 
+## [0.1.0b4] – 2026-12-09 · Beta
+
+### Changed
+- Light card: the colour swatches are replaced by a rainbow line that shows the current hue. Tapping it opens a round colour wheel: hue around the circle, saturation from the centre outwards. Drag or tap to pick; the colour is sent when you let go.
+
 ## [0.1.0b3] – 2026-12-09 · Beta
 
 ### Added
